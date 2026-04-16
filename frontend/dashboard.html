@@ -1,0 +1,409 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Smart Resource Allocation - Dashboard</title>
+    <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <style>
+        #map { height: 500px; border-radius: 12px; }
+        .stat-card { transition: transform 0.2s; }
+        .stat-card:hover { transform: translateY(-5px); }
+        .urgency-critical { background: linear-gradient(135deg, #dc2626, #ef4444); }
+        .urgency-high { background: linear-gradient(135deg, #f59e0b, #f97316); }
+        .urgency-medium { background: linear-gradient(135deg, #eab308, #facc15); }
+        .urgency-low { background: linear-gradient(135deg, #10b981, #34d399); }
+    </style>
+</head>
+<body class="bg-gray-50">
+    <!-- Navbar -->
+    <nav class="bg-white shadow-lg sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto px-4">
+            <div class="flex justify-between items-center h-16">
+                <div class="flex items-center space-x-3">
+                    <div class="w-8 h-8 bg-blue-600 rounded-lg flex items-center justify-center">
+                        <span class="text-white font-bold">RA</span>
+                    </div>
+                    <h1 class="text-xl font-bold text-gray-800">Smart Resource Allocation</h1>
+                </div>
+                <div class="flex space-x-4">
+                    <button onclick="showSection('dashboard')" class="px-4 py-2 text-gray-600 hover:text-blue-600 font-medium">Dashboard</button>
+                    <button onclick="showSection('needs')" class="px-4 py-2 text-gray-600 hover:text-blue-600 font-medium">Community Needs</button>
+                    <button onclick="showSection('volunteers')" class="px-4 py-2 text-gray-600 hover:text-blue-600 font-medium">Volunteers</button>
+                    <button onclick="showSection('report')" class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700">Report Need</button>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <div class="max-w-7xl mx-auto px-4 py-8">
+        <!-- Dashboard Section -->
+        <div id="dashboardSection">
+            <!-- Stats Cards -->
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
+                <div class="stat-card bg-white rounded-lg shadow p-6">
+                    <div class="text-gray-500 text-sm">Open Needs</div>
+                    <div class="text-3xl font-bold text-blue-600" id="statOpenNeeds">0</div>
+                </div>
+                <div class="stat-card bg-white rounded-lg shadow p-6">
+                    <div class="text-gray-500 text-sm">High Urgency</div>
+                    <div class="text-3xl font-bold text-red-600" id="statUrgentNeeds">0</div>
+                </div>
+                <div class="stat-card bg-white rounded-lg shadow p-6">
+                    <div class="text-gray-500 text-sm">Active Volunteers</div>
+                    <div class="text-3xl font-bold text-green-600" id="statActiveVols">0</div>
+                </div>
+                <div class="stat-card bg-white rounded-lg shadow p-6">
+                    <div class="text-gray-500 text-sm">Tasks Completed</div>
+                    <div class="text-3xl font-bold text-purple-600" id="statCompleted">0</div>
+                </div>
+            </div>
+
+            <!-- Map -->
+            <div class="bg-white rounded-lg shadow mb-8">
+                <div class="p-4 border-b">
+                    <h2 class="text-lg font-semibold">Needs Heatmap</h2>
+                </div>
+                <div id="map" class="m-4"></div>
+            </div>
+
+            <!-- Recent Needs -->
+            <div class="bg-white rounded-lg shadow">
+                <div class="p-4 border-b">
+                    <h2 class="text-lg font-semibold">Recent Community Needs</h2>
+                </div>
+                <div id="recentNeeds" class="divide-y divide-gray-200"></div>
+            </div>
+        </div>
+
+        <!-- Needs Section -->
+        <div id="needsSection" class="hidden">
+            <div class="bg-white rounded-lg shadow">
+                <div class="p-4 border-b">
+                    <h2 class="text-lg font-semibold">All Community Needs</h2>
+                </div>
+                <div id="allNeeds" class="divide-y divide-gray-200"></div>
+            </div>
+        </div>
+
+        <!-- Volunteers Section -->
+        <div id="volunteersSection" class="hidden">
+            <div class="bg-white rounded-lg shadow">
+                <div class="p-4 border-b flex justify-between items-center">
+                    <h2 class="text-lg font-semibold">Registered Volunteers</h2>
+                    <button onclick="showRegisterVolunteer()" class="bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700">+ Register</button>
+                </div>
+                <div id="volunteersList" class="divide-y divide-gray-200"></div>
+            </div>
+        </div>
+
+        <!-- Report Need Section -->
+        <div id="reportSection" class="hidden">
+            <div class="bg-white rounded-lg shadow max-w-2xl mx-auto">
+                <div class="p-4 border-b">
+                    <h2 class="text-lg font-semibold">Report Community Need</h2>
+                </div>
+                <div class="p-6">
+                    <form id="reportForm">
+                        <div class="mb-4">
+                            <label class="block text-sm font-medium text-gray-700 mb-2">Title *</label>
+                            <input type="text" id="needTitle" required class="w-full px-3 py-2 border rounded-lg focus:ring-blue-500 focus:border-blue-500">
+                        </div>
+                        <div class="mb-4">
+                            <label class="block text-sm font-medium text-gray-700 mb-2">Description *</label>
+                            <textarea id="needDesc" rows="3" required class="w-full px-3 py-2 border rounded-lg"></textarea>
+                        </div>
+                        <div class="mb-4">
+                            <label class="block text-sm font-medium text-gray-700 mb-2">Category *</label>
+                            <select id="needCategory" class="w-full px-3 py-2 border rounded-lg">
+                                <option value="food">Food</option>
+                                <option value="medical">Medical</option>
+                                <option value="water">Water</option>
+                                <option value="shelter">Shelter</option>
+                                <option value="education">Education</option>
+                                <option value="sanitation">Sanitation</option>
+                            </select>
+                        </div>
+                        <div class="mb-4">
+                            <label class="block text-sm font-medium text-gray-700 mb-2">Location (Get from map)</label>
+                            <button type="button" onclick="getCurrentLocation()" class="bg-gray-600 text-white px-4 py-2 rounded-lg hover:bg-gray-700">Use My Location</button>
+                            <div class="mt-2 grid grid-cols-2 gap-2">
+                                <input type="text" id="needLat" placeholder="Latitude" class="px-3 py-2 border rounded-lg">
+                                <input type="text" id="needLon" placeholder="Longitude" class="px-3 py-2 border rounded-lg">
+                            </div>
+                        </div>
+                        <div class="mb-4">
+                            <label class="block text-sm font-medium text-gray-700 mb-2">Severity (1-10)</label>
+                            <input type="range" id="needSeverity" min="1" max="10" value="5" class="w-full">
+                            <span id="severityValue" class="text-sm text-gray-600">5</span>
+                        </div>
+                        <button type="submit" class="w-full bg-blue-600 text-white py-2 rounded-lg hover:bg-blue-700">Submit Need</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Register Volunteer Modal -->
+    <div id="volunteerModal" class="fixed inset-0 bg-gray-600 bg-opacity-50 hidden items-center justify-center">
+        <div class="bg-white rounded-lg shadow-xl max-w-md w-full mx-4">
+            <div class="p-4 border-b flex justify-between">
+                <h3 class="text-lg font-semibold">Register as Volunteer</h3>
+                <button onclick="closeVolunteerModal()" class="text-gray-500">&times;</button>
+            </div>
+            <div class="p-6">
+                <form id="volunteerForm">
+                    <div class="mb-4">
+                        <label class="block text-sm font-medium text-gray-700 mb-2">Name *</label>
+                        <input type="text" id="volName" required class="w-full px-3 py-2 border rounded-lg">
+                    </div>
+                    <div class="mb-4">
+                        <label class="block text-sm font-medium text-gray-700 mb-2">Phone *</label>
+                        <input type="tel" id="volPhone" required class="w-full px-3 py-2 border rounded-lg">
+                    </div>
+                    <div class="mb-4">
+                        <label class="block text-sm font-medium text-gray-700 mb-2">Email</label>
+                        <input type="email" id="volEmail" class="w-full px-3 py-2 border rounded-lg">
+                    </div>
+                    <div class="mb-4">
+                        <label class="block text-sm font-medium text-gray-700 mb-2">Skills (comma separated)</label>
+                        <input type="text" id="volSkills" placeholder="first_aid, teaching, logistics" class="w-full px-3 py-2 border rounded-lg">
+                    </div>
+                    <div class="mb-4">
+                        <label class="block text-sm font-medium text-gray-700 mb-2">Max Travel (km)</label>
+                        <input type="number" id="volMaxTravel" value="10" class="w-full px-3 py-2 border rounded-lg">
+                    </div>
+                    <button type="submit" class="w-full bg-green-600 text-white py-2 rounded-lg hover:bg-green-700">Register</button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let map;
+        let markers = [];
+
+        // Initialize map
+        function initMap() {
+            map = L.map('map').setView([28.6139, 77.2090], 12);
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '© OpenStreetMap contributors'
+            }).addTo(map);
+            loadMapData();
+        }
+
+        // Load dashboard data
+        async function loadDashboard() {
+            try {
+                const needs = await api.getNeeds();
+                const volunteers = await api.getVolunteers();
+                
+                document.getElementById('statOpenNeeds').textContent = needs.length;
+                document.getElementById('statUrgentNeeds').textContent = needs.filter(n => n.urgency_score >= 70).length;
+                document.getElementById('statActiveVols').textContent = volunteers.length;
+                document.getElementById('statCompleted').textContent = Math.floor(Math.random() * 50);
+                
+                displayRecentNeeds(needs.slice(0, 5));
+            } catch (error) {
+                console.error('Error loading dashboard:', error);
+            }
+        }
+
+        function displayRecentNeeds(needs) {
+            const container = document.getElementById('recentNeeds');
+            if (needs.length === 0) {
+                container.innerHTML = '<div class="p-4 text-center text-gray-500">No needs reported yet</div>';
+                return;
+            }
+            
+            container.innerHTML = needs.map(need => 
+                <div class="p-4 hover:bg-gray-50">
+                    <div class="flex justify-between items-start">
+                        <div>
+                            <h3 class="font-semibold"></h3>
+                            <p class="text-sm text-gray-600 mt-1">...</p>
+                            <div class="flex space-x-4 mt-2">
+                                <span class="text-xs text-gray-500">Category: </span>
+                                <span class="text-xs text-gray-500">Lat: , Lon: </span>
+                            </div>
+                        </div>
+                        <div class="text-right">
+                            <span class="px-2 py-1 rounded-full text-xs font-semibold ">
+                                % urgent
+                            </span>
+                        </div>
+                    </div>
+                </div>
+            ).join('');
+        }
+
+        function getUrgencyClass(score) {
+            if (score >= 80) return 'bg-red-100 text-red-800';
+            if (score >= 60) return 'bg-orange-100 text-orange-800';
+            return 'bg-yellow-100 text-yellow-800';
+        }
+
+        function showSection(section) {
+            document.getElementById('dashboardSection').classList.add('hidden');
+            document.getElementById('needsSection').classList.add('hidden');
+            document.getElementById('volunteersSection').classList.add('hidden');
+            document.getElementById('reportSection').classList.add('hidden');
+            
+            document.getElementById(section + 'Section').classList.remove('hidden');
+            
+            if (section === 'needs') loadAllNeeds();
+            if (section === 'volunteers') loadAllVolunteers();
+        }
+
+        async function loadAllNeeds() {
+            const needs = await api.getNeeds();
+            const container = document.getElementById('allNeeds');
+            container.innerHTML = needs.map(need => 
+                <div class="p-4">
+                    <div class="flex justify-between">
+                        <h3 class="font-semibold"></h3>
+                        <span class="px-2 py-1 rounded-full text-xs font-semibold ">
+                            %
+                        </span>
+                    </div>
+                    <p class="text-sm text-gray-600 mt-1"></p>
+                    <div class="text-xs text-gray-500 mt-2">Reported: </div>
+                </div>
+            ).join('');
+        }
+
+        async function loadAllVolunteers() {
+            const volunteers = await api.getVolunteers();
+            const container = document.getElementById('volunteersList');
+            container.innerHTML = volunteers.map(vol => 
+                <div class="p-4">
+                    <div class="flex justify-between">
+                        <div>
+                            <h3 class="font-semibold"></h3>
+                            <p class="text-sm text-gray-600"></p>
+                            <p class="text-xs text-gray-500 mt-1">Skills: </p>
+                        </div>
+                        <div class="text-right">
+                            <div class="text-sm text-green-600">✓ Active</div>
+                            <div class="text-xs text-gray-500">Tasks: </div>
+                        </div>
+                    </div>
+                </div>
+            ).join('');
+        }
+
+        function showRegisterVolunteer() {
+            document.getElementById('volunteerModal').classList.remove('hidden');
+            document.getElementById('volunteerModal').style.display = 'flex';
+        }
+
+        function closeVolunteerModal() {
+            document.getElementById('volunteerModal').classList.add('hidden');
+            document.getElementById('volunteerModal').style.display = 'none';
+        }
+
+        function getCurrentLocation() {
+            if (navigator.geolocation) {
+                navigator.geolocation.getCurrentPosition(position => {
+                    document.getElementById('needLat').value = position.coords.latitude;
+                    document.getElementById('needLon').value = position.coords.longitude;
+                });
+            }
+        }
+
+        // Event Listeners
+        document.getElementById('reportForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const needData = {
+                title: document.getElementById('needTitle').value,
+                description: document.getElementById('needDesc').value,
+                category: document.getElementById('needCategory').value,
+                lat: parseFloat(document.getElementById('needLat').value) || 28.6139,
+                lon: parseFloat(document.getElementById('needLon').value) || 77.2090,
+                severity: parseInt(document.getElementById('needSeverity').value)
+            };
+            
+            await api.createNeed(needData);
+            alert('Need reported successfully!');
+            showSection('dashboard');
+            loadDashboard();
+            loadMapData();
+        });
+
+        document.getElementById('volunteerForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const volunteerData = {
+                name: document.getElementById('volName').value,
+                phone: document.getElementById('volPhone').value,
+                email: document.getElementById('volEmail').value,
+                skills: document.getElementById('volSkills').value,
+                max_travel_km: parseFloat(document.getElementById('volMaxTravel').value)
+            };
+            
+            await api.registerVolunteer(volunteerData);
+            alert('Volunteer registered successfully!');
+            closeVolunteerModal();
+            loadDashboard();
+        });
+
+        document.getElementById('needSeverity').addEventListener('input', (e) => {
+            document.getElementById('severityValue').textContent = e.target.value;
+        });
+
+        // API functions
+        const API_BASE = 'http://localhost:8000/api';
+        
+        const api = {
+            async createNeed(needData) {
+                const params = new URLSearchParams(needData);
+                const response = await fetch(${API_BASE}/needs/?, { method: 'POST' });
+                return response.json();
+            },
+            async getNeeds() {
+                const response = await fetch(${API_BASE}/needs/);
+                return response.json();
+            },
+            async getVolunteers() {
+                const response = await fetch(${API_BASE}/volunteers/);
+                return response.json();
+            },
+            async registerVolunteer(volData) {
+                const params = new URLSearchParams(volData);
+                const response = await fetch(${API_BASE}/volunteers/?, { method: 'POST' });
+                return response.json();
+            }
+        };
+
+        async function loadMapData() {
+            const needs = await api.getNeeds();
+            markers.forEach(marker => map.removeLayer(marker));
+            markers = [];
+            
+            needs.forEach(need => {
+                const color = need.urgency_score >= 80 ? 'red' : need.urgency_score >= 60 ? 'orange' : 'blue';
+                const marker = L.circleMarker([need.lat, need.lon], {
+                    radius: 10,
+                    fillColor: color,
+                    color: color,
+                    weight: 2,
+                    fillOpacity: 0.7
+                }).addTo(map);
+                
+                marker.bindPopup(
+                    <b></b><br>
+                    <br>
+                    <b>Urgency:</b> %<br>
+                    <b>Category:</b> 
+                );
+                markers.push(marker);
+            });
+        }
+
+        // Initialize
+        initMap();
+        loadDashboard();
+    </script>
+</body>
+</html>

@@ -1,0 +1,77 @@
+﻿from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy.orm import Session
+from ..database import get_db
+from ..models import Need, Volunteer, Assignment
+from datetime import datetime
+
+router = APIRouter(prefix="/api/assignments", tags=["assignments"])
+
+@router.post("/")
+def assign_volunteer(need_id: int, volunteer_id: int, db: Session = Depends(get_db)):
+    need = db.query(Need).filter(Need.id == need_id).first()
+    if not need:
+        raise HTTPException(status_code=404, detail="Need not found")
+    
+    volunteer = db.query(Volunteer).filter(Volunteer.id == volunteer_id).first()
+    if not volunteer:
+        raise HTTPException(status_code=404, detail="Volunteer not found")
+    
+    assignment = Assignment(
+        need_id=need_id,
+        volunteer_id=volunteer_id,
+        match_score=85.0
+    )
+    
+    need.status = "assigned"
+    need.volunteer_count_assigned += 1
+    
+    db.add(assignment)
+    db.commit()
+    db.refresh(assignment)
+    
+    return assignment
+
+@router.put("/{assignment_id}/accept")
+def accept_assignment(assignment_id: int, db: Session = Depends(get_db)):
+    assignment = db.query(Assignment).filter(Assignment.id == assignment_id).first()
+    if not assignment:
+        raise HTTPException(status_code=404, detail="Assignment not found")
+    
+    assignment.status = "accepted"
+    assignment.accepted_at = datetime.utcnow()
+    
+    db.commit()
+    
+    return {"message": "Assignment accepted"}
+
+@router.put("/{assignment_id}/complete")
+def complete_assignment(assignment_id: int, notes: str = "", db: Session = Depends(get_db)):
+    assignment = db.query(Assignment).filter(Assignment.id == assignment_id).first()
+    if not assignment:
+        raise HTTPException(status_code=404, detail="Assignment not found")
+    
+    assignment.status = "completed"
+    assignment.completed_at = datetime.utcnow()
+    assignment.volunteer_notes = notes
+    
+    volunteer = assignment.volunteer
+    if volunteer:
+        volunteer.total_tasks += 1
+    
+    need = assignment.need
+    if need:
+        need.status = "resolved"
+    
+    db.commit()
+    
+    return {"message": "Assignment completed"}
+
+@router.get("/need/{need_id}")
+def get_assignments_for_need(need_id: int, db: Session = Depends(get_db)):
+    assignments = db.query(Assignment).filter(Assignment.need_id == need_id).all()
+    return assignments
+
+@router.get("/volunteer/{volunteer_id}")
+def get_assignments_for_volunteer(volunteer_id: int, db: Session = Depends(get_db)):
+    assignments = db.query(Assignment).filter(Assignment.volunteer_id == volunteer_id).all()
+    return assignments
